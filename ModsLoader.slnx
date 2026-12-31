@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ModsLoader.Core/ModsLoader.Core.csproj" />
+  <Project Path="ModsLoader.App/ModsLoader.App.csproj" />
+  <Project Path="ModsLoader.Cli/ModsLoader.Cli.csproj" />
+  <Project Path="ModsLoader.Tests/ModsLoader.Tests.csproj" />
+</Solution>

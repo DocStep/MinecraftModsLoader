@@ -3,6 +3,6 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>ModLoader.Core</RootNamespace>
+    <RootNamespace>ModsLoader.Core</RootNamespace>
   </PropertyGroup>
 </Project>

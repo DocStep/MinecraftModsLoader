@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Threading;
 
-namespace ModLoader.App;
+namespace ModsLoader.App;
 
 public static class DarkTitleBar
 {

@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 
-namespace ModLoader.Core;
+namespace ModsLoader.Core;
 
 public sealed class ModDownloader
 {
@@ -203,6 +203,7 @@ public sealed class ModDownloader
                 {
                     item.Available = true;
                     item.NeedsRebuild = false;
+                    item.Rebuilt = false;
                     item.Availability = "Available";
                     return;
                 }
@@ -215,11 +216,20 @@ public sealed class ModDownloader
                     var rebuildLast = InputParser.MaxReleaseVersion(rebuildPool.SelectMany(v => v.GameVersions)) ?? last;
                     item.Available = options.AutoRebuildDownloads;
                     item.NeedsRebuild = true;
+                    var fallbackFile = ModrinthClient.PickFile(fallback);
+                    if (fallbackFile != null)
+                    {
+                        var fileName = Path.GetFileName(fallbackFile.Filename);
+                        item.RebuildFile = fileName;
+                        var destination = Path.Combine(options.ModsDir, fileName);
+                        item.Rebuilt = IsTrackedPatched(destination, options.ClientRoot, options.McVersion);
+                    }
                     item.Availability = rebuildLast != null ? $"Rebuild (last {rebuildLast})" : "Rebuild";
                     return;
                 }
                 item.Available = false;
                 item.NeedsRebuild = false;
+                item.Rebuilt = false;
                 var modeNote = mode == AutoRebuildModes.Any ? "" : $" [{mode} {options.McVersion}]";
                 item.Availability = last != null ? $"No (last {last}){modeNote}" : $"No build{modeNote}";
             }
@@ -907,13 +917,16 @@ public sealed class ModDownloader
         await InstallDependenciesAsync(project, version, options, kind, summary, done, depth, log, ct).ConfigureAwait(false);
     }
 
-    private static bool IsTrackedPatched(string destination, string clientRoot, string mcVersion)
+    public static bool IsTrackedPatched(string destination, string clientRoot, string mcVersion)
     {
         if (!File.Exists(destination)) return false;
         var fileName = Path.GetFileName(destination);
+        var destinationFull = Path.GetFullPath(destination);
         var record = JarVersionPatcher.LoadTracker(clientRoot).FirstOrDefault(r =>
-            r.File.Equals(fileName, StringComparison.OrdinalIgnoreCase) &&
-            r.TargetMcVersion.Equals(mcVersion, StringComparison.OrdinalIgnoreCase));
+            r.TargetMcVersion.Equals(mcVersion, StringComparison.OrdinalIgnoreCase) &&
+            (string.IsNullOrWhiteSpace(r.SourceJar)
+                ? r.File.Equals(fileName, StringComparison.OrdinalIgnoreCase)
+                : Path.GetFullPath(r.SourceJar).Equals(destinationFull, StringComparison.OrdinalIgnoreCase)));
         if (record == null) return false;
         return ModrinthClient.FileSha1(destination).Equals(record.PatchedSha1, StringComparison.OrdinalIgnoreCase);
     }

@@ -1,9 +1,9 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ModLoader.Core;
+using ModsLoader.Core;
 
-namespace ModLoader.App;
+namespace ModsLoader.App;
 
 public sealed class AppSettings
 {
@@ -25,11 +25,13 @@ public sealed class AppSettings
     [JsonPropertyName("releasesOnly")] public bool ReleasesOnly { get; set; }
     [JsonPropertyName("autoRebuild")] public bool AutoRebuild { get; set; } = true;
     [JsonPropertyName("autoRebuildDownloads")] public bool AutoRebuildDownloads { get; set; } = true;
-    [JsonPropertyName("autoRebuildMode")] public string AutoRebuildMode { get; set; } = AutoRebuildModes.Any;
+    [JsonPropertyName("autoRebuildMode")] public string AutoRebuildMode { get; set; } = AutoRebuildModes.Minor;
+    [JsonPropertyName("wrongFolderWarning")] public bool WrongFolderWarning { get; set; } = true;
     [JsonPropertyName("targetCatalog")] public List<TargetPackEntry> TargetCatalog { get; set; } = new();
     [JsonPropertyName("activeTab")] public string ActiveTab { get; set; } = "Collection";
     [JsonPropertyName("wantSelections")] public Dictionary<string, bool> WantSelections { get; set; } = new();
     [JsonPropertyName("getSelections")] public Dictionary<string, bool> GetSelections { get; set; } = new();
+    [JsonPropertyName("rebuildSelections")] public Dictionary<string, bool> RebuildSelections { get; set; } = new();
     [JsonPropertyName("modSelections")] public Dictionary<string, bool> ModSelections { get; set; } = new();
     [JsonPropertyName("jarPath")] public string JarPath { get; set; } = "";
     [JsonPropertyName("patchVersion")] public string PatchVersion { get; set; } = "";

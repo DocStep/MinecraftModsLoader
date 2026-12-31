@@ -4,9 +4,10 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>ModLoader.Tests</RootNamespace>
+    <AssemblyName>ModsLoader.Cli</AssemblyName>
+    <RootNamespace>ModsLoader.Cli</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\ModLoader.Core\ModLoader.Core.csproj" />
+    <ProjectReference Include="..\ModsLoader.Core\ModsLoader.Core.csproj" />
   </ItemGroup>
 </Project>

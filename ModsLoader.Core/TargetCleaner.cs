@@ -1,4 +1,4 @@
-namespace ModLoader.Core;
+namespace ModsLoader.Core;
 
 public static class TargetCleaner
 {
@@ -31,6 +31,12 @@ public static class TargetCleaner
 
     public static int CleanTargets(DownloadOptions options, Action<string>? log = null)
     {
+        if (!options.AllowUnsafeClean)
+        {
+            var report = ClientRootValidator.Check(options);
+            if (report.BlocksClean)
+                throw new InvalidOperationException("Refusing to clean unsafe client root: " + string.Join(" ", report.Issues));
+        }
         var count = 0;
         if (options.DownloadMods && options.CleanMods) count += CleanDirectory(options.ModsDir, log);
         if (options.DownloadResourcepacks && options.CleanResourcepacks) count += CleanDirectory(options.ResourcepacksDir, log);

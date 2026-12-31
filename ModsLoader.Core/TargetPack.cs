@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModLoader.Core;
+namespace ModsLoader.Core;
 
 public sealed class TargetPackEntry
 {
@@ -35,7 +35,7 @@ public sealed class TargetPack
         var pack = JsonSerializer.Deserialize<TargetPack>(File.ReadAllText(path), JsonOut)
                    ?? throw new InvalidOperationException("Target pack file is empty");
         if (!string.Equals(pack.Format, CurrentFormat, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Not a ModLoader target pack: {Path.GetFileName(path)}");
+            throw new InvalidOperationException($"Not a ModsLoader target pack: {Path.GetFileName(path)}");
         pack.Mods ??= new List<TargetPackEntry>();
         return pack;
     }

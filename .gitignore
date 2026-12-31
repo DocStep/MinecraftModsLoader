@@ -1,16 +1,17 @@
 # Ignore everything at the repo root, whitelist the actual project layout.
 /*
 !/.gitignore
-!/ModLoader.App/
-!/ModLoader.Cli/
-!/ModLoader.Core/
-!/ModLoader.Tests/
-!/ModLoader.slnx
+!/ModsLoader.App/
+!/ModsLoader.Cli/
+!/ModsLoader.Core/
+!/ModsLoader.Tests/
+!/ModsLoader.slnx
 !/cmd/
 
 # Build / tool / temp output
 bin/
 obj/
+publish/
 temp/
 .vs/
 *.user

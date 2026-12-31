@@ -1,6 +1,6 @@
-using ModLoader.Core;
+using ModsLoader.Core;
 
-namespace ModLoader.Cli;
+namespace ModsLoader.Cli;
 
 internal static class Program
 {
@@ -67,6 +67,7 @@ internal static class Program
                 case "--no-clean-resourcepacks": options.CleanResourcepacks = false; cleanResourcepacksSet = true; break;
                 case "--clean-shaders": options.CleanShaders = true; cleanShadersSet = true; break;
                 case "--no-clean-shaders": options.CleanShaders = false; cleanShadersSet = true; break;
+                case "--force-clean": options.AllowUnsafeClean = true; break;
                 case "--no-deps": options.WithDeps = false; break;
                 case "--releases-only": options.ReleasesOnly = true; break;
                 case "--no-auto-rebuild": options.AutoRebuild = false; break;
@@ -119,7 +120,7 @@ internal static class Program
             var jar = positionals.FirstOrDefault() ?? options.SourceInput;
             if (string.IsNullOrWhiteSpace(jar) || !File.Exists(jar))
             {
-                Console.Error.WriteLine("Select an existing jar: ModLoader.Cli patch <file.jar> --mc <version> [--root <dir>]");
+                Console.Error.WriteLine("Select an existing jar: ModsLoader.Cli patch <file.jar> --mc <version> [--root <dir>]");
                 return 1;
             }
             if (string.IsNullOrWhiteSpace(options.McVersion))
@@ -181,6 +182,22 @@ internal static class Program
         if (string.IsNullOrWhiteSpace(options.ClientRoot))
             options.ClientRoot = Environment.CurrentDirectory;
 
+        var rootReport = ClientRootValidator.Check(options);
+        foreach (var warning in rootReport.Warnings)
+            Console.Error.WriteLine($"Warning: {warning}");
+        if (rootReport.BlocksClean)
+        {
+            if (!options.AllowUnsafeClean && !string.IsNullOrWhiteSpace(options.ClientRoot) && ClientRootValidator.GetCleanTargets(options).Count > 0)
+            {
+                foreach (var issue in rootReport.Issues)
+                    Console.Error.WriteLine($"Error: {issue}");
+                Console.Error.WriteLine("Cleaning blocked for safety. Pick the correct client root, turn clean off, or pass --force-clean.");
+                return 1;
+            }
+            foreach (var issue in rootReport.Issues)
+                Console.Error.WriteLine($"Warning: {issue}");
+        }
+
         Console.WriteLine($"Mode: {options.SourceKind} | MC {options.McVersion} | {options.Loader} | root {options.ClientRoot} | auto-rebuild={(options.AutoRebuild ? "on" : "off")} downloads={(options.AutoRebuildDownloads ? "on" : "off")} mode={AutoRebuildModes.Display(options.AutoRebuildMode)}");
         Console.WriteLine($"Targets: mods={(options.DownloadMods ? "on" : "off")} (clean={(options.CleanMods ? "on" : "off")}), " +
                           $"resourcepacks={(options.DownloadResourcepacks ? "on" : "off")} (clean={(options.CleanResourcepacks ? "on" : "off")}), " +
@@ -221,12 +238,12 @@ internal static class Program
     {
         Console.WriteLine("""
 Usage:
-  ModLoader.Cli collection <link-or-id> [options]
-  ModLoader.Cli list [file-or-slug ...] [options]
-  ModLoader.Cli modpack <link> [options]
-  ModLoader.Cli excel <file.xlsx> [options]
-  ModLoader.Cli sheet <google-sheets-link> [options]
-  ModLoader.Cli patch <file.jar> --mc <version> [--root <dir>]
+  ModsLoader.Cli collection <link-or-id> [options]
+  ModsLoader.Cli list [file-or-slug ...] [options]
+  ModsLoader.Cli modpack <link> [options]
+  ModsLoader.Cli excel <file.xlsx> [options]
+  ModsLoader.Cli sheet <google-sheets-link> [options]
+  ModsLoader.Cli patch <file.jar> --mc <version> [--root <dir>]
 
 Options:
   --root <dir>              Client root; folders are <root>\mods, <root>\resourcepacks, <root>\shaders (default: current dir)
@@ -238,13 +255,14 @@ Options:
   --no-clean-mods
   --clean-resourcepacks     Clean resourcepacks folder before download (default: off)
   --clean-shaders           Clean shaders folder before download (default: off)
+  --force-clean             Allow cleaning even if the client root looks wrong (unsafe)
   --no-deps                 Do not download required dependencies
   --releases-only           Only use release builds
   --no-auto-rebuild         Do not auto-download + patch incompatible mods for target MC
   --no-auto-rebuild-downloads
                             Show rebuild candidates in preview but do not download/patch them
   --auto-rebuild-mode <mode>
-                            any | major (26.*) | minor (26.4.*) version-line match for rebuild fallback
+                            any | major (26.*) | minor (26.4.*, default) version-line match for rebuild fallback
 """);
     }
 }

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
-namespace ModLoader.Core;
+namespace ModsLoader.Core;
 
 public sealed class ModrinthClient : IDisposable
 {

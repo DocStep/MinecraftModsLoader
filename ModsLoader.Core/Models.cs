@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace ModLoader.Core;
+namespace ModsLoader.Core;
 
 public static class ProjectKind
 {
@@ -165,11 +165,12 @@ public sealed class DownloadOptions
     public bool CleanMods { get; set; } = true;
     public bool CleanResourcepacks { get; set; }
     public bool CleanShaders { get; set; }
+    public bool AllowUnsafeClean { get; set; }
     public bool WithDeps { get; set; } = true;
     public bool ReleasesOnly { get; set; }
     public bool AutoRebuild { get; set; } = true;
     public bool AutoRebuildDownloads { get; set; } = true;
-    public string AutoRebuildMode { get; set; } = AutoRebuildModes.Any;
+    public string AutoRebuildMode { get; set; } = AutoRebuildModes.Minor;
     public HashSet<string>? SelectedProjectIds { get; set; }
     public HashSet<string>? ExcludedProjectIds { get; set; }
     public HashSet<string>? SelectedRowKeys { get; set; }
@@ -191,6 +192,8 @@ public sealed class PreviewItem
     public bool Available { get; set; } = true;
     public string Availability { get; set; } = "Available";
     public bool NeedsRebuild { get; set; }
+    public bool Rebuilt { get; set; }
+    public string? RebuildFile { get; set; }
     public bool Removable { get; set; }
 }
 

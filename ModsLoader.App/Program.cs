@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using Avalonia;
 
-namespace ModLoader.App;
+namespace ModsLoader.App;
 
 internal static class Program
 {
@@ -17,6 +17,7 @@ internal static class Startup
 
     public static int Run(string[] args)
     {
+        AppDomain.CurrentDomain.AssemblyLoad += (_, e) => TrySetNativeResolver(e.LoadedAssembly);
         AssemblyLoadContext.Default.Resolving += ResolveFromLib;
         TrySetNativeResolver(typeof(Startup).Assembly);
         if (args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
@@ -33,11 +34,11 @@ internal static class Startup
             foreach (var name in new[]
                      {
                          "Avalonia.Base", "Avalonia.Controls", "Avalonia.Win32", "Avalonia.Skia",
-                         "Avalonia.Themes.Fluent", "SkiaSharp", "ModLoader.Core"
+                         "Avalonia.Themes.Fluent", "SkiaSharp", "ModsLoader.Core"
                      })
             {
                 var assembly = AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(name));
-                if (string.IsNullOrWhiteSpace(assembly.Location) || !File.Exists(assembly.Location)) return 3;
+                if (assembly is null || string.IsNullOrWhiteSpace(assembly.FullName)) return 3;
             }
             if (Directory.Exists(LibDir))
             {
@@ -47,6 +48,9 @@ internal static class Startup
                     NativeLibrary.Free(handle);
                 }
             }
+            var fontManager = Type.GetType("SkiaSharp.SKFontManager, SkiaSharp");
+            var defaultManager = fontManager?.GetProperty("Default", BindingFlags.Public | BindingFlags.Static);
+            if (defaultManager is null || defaultManager.GetValue(null) is null) return 4;
             return 0;
         }
         catch

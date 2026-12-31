@@ -4,11 +4,12 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>ModLoader</AssemblyName>
-    <RootNamespace>ModLoader.App</RootNamespace>
+    <AssemblyName>ModsLoader</AssemblyName>
+    <RootNamespace>ModsLoader.App</RootNamespace>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\icon.ico" />
@@ -20,15 +21,18 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\ModLoader.Core\ModLoader.Core.csproj" />
+    <ProjectReference Include="..\ModsLoader.Core\ModsLoader.Core.csproj" />
   </ItemGroup>
   <Target Name="PackLibsIntoLib" AfterTargets="Publish">
     <ItemGroup>
       <_LibsToPack Include="$(PublishDir)*.dll" Exclude="$(PublishDir)$(AssemblyName).dll" />
-      <_PdbsToPack Include="$(PublishDir)*.pdb" Exclude="$(PublishDir)$(AssemblyName).pdb" />
     </ItemGroup>
+    <RemoveDir Directories="$(PublishDir)lib" />
     <MakeDir Directories="$(PublishDir)lib" />
     <Move SourceFiles="@(_LibsToPack)" DestinationFolder="$(PublishDir)lib" />
-    <Move SourceFiles="@(_PdbsToPack)" DestinationFolder="$(PublishDir)lib" />
+    <ItemGroup>
+      <_PdbsLeft Include="$(PublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PdbsLeft)" />
   </Target>
 </Project>

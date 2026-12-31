@@ -1,8 +1,8 @@
 using System.IO.Compression;
 using System.Text;
-using ModLoader.Core;
+using ModsLoader.Core;
 
-namespace ModLoader.Tests;
+namespace ModsLoader.Tests;
 
 internal static class Program
 {
@@ -21,7 +21,7 @@ internal static class Program
         });
         Run("parse .url file", () =>
         {
-            var path = Path.Combine(Path.GetTempPath(), $"modloader_{Guid.NewGuid():N}.url");
+            var path = Path.Combine(Path.GetTempPath(), $"modsloader_{Guid.NewGuid():N}.url");
             File.WriteAllText(path, "[InternetShortcut]\r\nURL=https://modrinth.com/collection/tDyddRCT\r\n");
             try { Check(InputParser.ParseCollectionId(path) == "tDyddRCT"); }
             finally { File.Delete(path); }
@@ -60,7 +60,7 @@ internal static class Program
         });
         Run("clean targets", () =>
         {
-            var root = Path.Combine(Path.GetTempPath(), $"modloader_test_{Guid.NewGuid():N}");
+            var root = Path.Combine(Path.GetTempPath(), $"modsloader_test_{Guid.NewGuid():N}");
             var mods = Path.Combine(root, "mods");
             var packs = Path.Combine(root, "resourcepacks");
             Directory.CreateDirectory(mods);
@@ -74,6 +74,61 @@ internal static class Program
             Check(TargetCleaner.CleanDirectory(packs) == 2);
             Check(Directory.GetFileSystemEntries(packs).Length == 0);
             Directory.Delete(root, true);
+        });
+        Run("client root safety detection", () =>
+        {
+            var baseDir = Path.Combine(Path.GetTempPath(), $"modsloader_root_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(baseDir);
+            try
+            {
+                var safe = Path.Combine(baseDir, "instance");
+                Directory.CreateDirectory(Path.Combine(safe, "mods"));
+                File.WriteAllText(Path.Combine(safe, "options.txt"), "x");
+                File.WriteAllText(Path.Combine(safe, "mods", "old.jar"), "x");
+                var safeOptions = new DownloadOptions { ClientRoot = safe, CleanMods = true, DownloadResourcepacks = false, DownloadShaders = false };
+                var safeReport = ClientRootValidator.Check(safeOptions);
+                Check(!safeReport.BlocksClean && safeReport.LooksLikeMinecraft);
+                Check(TargetCleaner.CleanTargets(safeOptions) == 1);
+                Check(!File.Exists(Path.Combine(safe, "mods", "old.jar")));
+
+                var wrong = Path.Combine(baseDir, "Documents");
+                Directory.CreateDirectory(Path.Combine(wrong, "mods"));
+                File.WriteAllText(Path.Combine(wrong, "mods", "important.jar"), "x");
+                var wrongOptions = new DownloadOptions { ClientRoot = wrong, CleanMods = true, DownloadResourcepacks = false, DownloadShaders = false };
+                Check(ClientRootValidator.Check(wrongOptions).BlocksClean);
+                var blocked = false;
+                try { TargetCleaner.CleanTargets(wrongOptions); }
+                catch (InvalidOperationException) { blocked = true; }
+                Check(blocked);
+                Check(File.Exists(Path.Combine(wrong, "mods", "important.jar")));
+
+                var fresh = Path.Combine(baseDir, "fresh");
+                Directory.CreateDirectory(fresh);
+                var freshOptions = new DownloadOptions { ClientRoot = fresh, CleanMods = true, DownloadResourcepacks = false, DownloadShaders = false };
+                Check(!ClientRootValidator.Check(freshOptions).BlocksClean);
+
+                var nested = Path.Combine(baseDir, "picked", "mods");
+                Directory.CreateDirectory(Path.Combine(nested, "mods"));
+                File.WriteAllText(Path.Combine(nested, "mods", "old.jar"), "x");
+                var nestedOptions = new DownloadOptions { ClientRoot = nested, CleanMods = true, DownloadResourcepacks = false, DownloadShaders = false };
+                Check(ClientRootValidator.Check(nestedOptions).BlocksClean);
+
+                var repo = Path.Combine(baseDir, "repo");
+                Directory.CreateDirectory(Path.Combine(repo, "mods"));
+                Directory.CreateDirectory(Path.Combine(repo, ".git"));
+                File.WriteAllText(Path.Combine(repo, "mods", "data.txt"), "x");
+                var repoOptions = new DownloadOptions { ClientRoot = repo, CleanMods = true, DownloadResourcepacks = false, DownloadShaders = false };
+                Check(ClientRootValidator.Check(repoOptions).BlocksClean);
+
+                var drive = Path.GetPathRoot(Path.GetTempPath())!;
+                var driveOptions = new DownloadOptions { ClientRoot = drive, CleanMods = true, DownloadResourcepacks = false, DownloadShaders = false };
+                Check(ClientRootValidator.Check(driveOptions).BlocksClean);
+
+                var forcedOptions = new DownloadOptions { ClientRoot = wrong, CleanMods = true, DownloadResourcepacks = false, DownloadShaders = false, AllowUnsafeClean = true };
+                Check(TargetCleaner.CleanTargets(forcedOptions) == 1);
+                Check(!File.Exists(Path.Combine(wrong, "mods", "important.jar")));
+            }
+            finally { Directory.Delete(baseDir, true); }
         });
         Run("auto rebuild version line modes", () =>
         {
@@ -104,7 +159,7 @@ internal static class Program
         });
         Run("target pack export/import roundtrip", () =>
         {
-            var dir = Path.Combine(Path.GetTempPath(), $"modloader_target_{Guid.NewGuid():N}");
+            var dir = Path.Combine(Path.GetTempPath(), $"modsloader_target_{Guid.NewGuid():N}");
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, "target-modpack.json");
             try
@@ -136,7 +191,7 @@ internal static class Program
         });
         Run("tracker audit recovers untracked rebuilt mod", () =>
         {
-            var root = Path.Combine(Path.GetTempPath(), $"modloader_audit_{Guid.NewGuid():N}");
+            var root = Path.Combine(Path.GetTempPath(), $"modsloader_audit_{Guid.NewGuid():N}");
             var mods = Path.Combine(root, "mods");
             Directory.CreateDirectory(mods);
             var jar = Path.Combine(mods, "tracked-mod.jar");
@@ -177,13 +232,73 @@ internal static class Program
                         System.Text.Json.JsonSerializer.Serialize(marker));
                 }
                 var changed = JarVersionPatcher.AuditTracker(root);
-                Check(changed.Warnings.Any(w => w.Contains("changed outside ModLoader")));
+                Check(changed.Warnings.Any(w => w.Contains("changed outside ModsLoader")));
                 Check(JarVersionPatcher.LoadTracker(root)[0].PatchedSha1 == ModrinthClient.FileSha1(jar));
 
                 File.WriteAllText(jar, "not a zip anymore");
                 var noMarker = JarVersionPatcher.AuditTracker(root);
                 Check(noMarker.Warnings.Any(w => w.Contains("no patch marker")));
                 Check(File.Exists(patched.BackupPath));
+            }
+            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        });
+        Run("tracker audit handles corrupt tracker and orphan backups", () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"modsloader_corrupt_{Guid.NewGuid():N}");
+            var mods = Path.Combine(root, "mods");
+            Directory.CreateDirectory(mods);
+            var jar = Path.Combine(mods, "mod.jar");
+            CreateFabricJar(jar, "sample");
+            try
+            {
+                JarVersionPatcher.Patch(jar, root, "26.4.1");
+                var trackerPath = JarVersionPatcher.TrackerPath(root);
+                File.WriteAllText(trackerPath, "{not valid json");
+                var orphan = Path.Combine(root, "modified_mods", "originals", "orphan.jar");
+                File.WriteAllText(orphan, "orphan");
+
+                var audit = JarVersionPatcher.AuditTracker(root);
+                Check(audit.Warnings.Any(w => w.Contains("unreadable")));
+                Check(File.Exists(trackerPath + ".corrupt"));
+                Check(audit.Warnings.Any(w => w.Contains("Original backup found without tracker entry: orphan.jar")));
+                var records = JarVersionPatcher.LoadTracker(root);
+                Check(records.Count == 1 && records[0].File == "mod.jar" && records[0].SourceJar == Path.GetFullPath(jar));
+
+                var second = JarVersionPatcher.AuditTracker(root);
+                Check(!second.Warnings.Any(w => w.Contains("unreadable")));
+                Check(second.Warnings.Any(w => w.Contains("orphan.jar")));
+            }
+            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        });
+        Run("tracker audit keeps same-name external jars separate", () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"modsloader_external_{Guid.NewGuid():N}");
+            var mods = Path.Combine(root, "mods");
+            var extra = Path.Combine(root, "extra");
+            Directory.CreateDirectory(mods);
+            Directory.CreateDirectory(extra);
+            var modJar = Path.Combine(mods, "common.jar");
+            var extraJar = Path.Combine(extra, "common.jar");
+            CreateFabricJar(modJar, "one");
+            CreateFabricJar(extraJar, "two");
+            try
+            {
+                var first = JarVersionPatcher.Patch(modJar, root, "26.4.1");
+                var second = JarVersionPatcher.Patch(extraJar, root, "26.4.1");
+                Check(first.Record.BackupFile != second.Record.BackupFile);
+                Check(File.Exists(first.BackupPath) && File.Exists(second.BackupPath));
+                Check(JarVersionPatcher.LoadTracker(root).Count == 2);
+
+                var clean = JarVersionPatcher.AuditTracker(root);
+                Check(clean.Warnings.Count == 0);
+
+                File.WriteAllText(extraJar, "not a zip anymore");
+                var changed = JarVersionPatcher.AuditTracker(root);
+                Check(changed.Warnings.Any(w => w.Contains("common.jar") && w.Contains("no patch marker")));
+
+                File.Delete(extraJar);
+                var missing = JarVersionPatcher.AuditTracker(root);
+                Check(missing.Warnings.Any(w => w.Contains("Tracked rebuilt mod missing: common.jar")));
             }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         });
@@ -199,7 +314,7 @@ internal static class Program
             Check(!opts.CleanShaders);
             Check(opts.Loader == Loaders.Fabric);
             Check(opts.AutoRebuild && opts.AutoRebuildDownloads);
-            Check(opts.AutoRebuildMode == AutoRebuildModes.Any);
+            Check(opts.AutoRebuildMode == AutoRebuildModes.Minor);
         });
         Run("loaders", () =>
         {
@@ -226,11 +341,12 @@ internal static class Program
         });
         Run("per-type clean flags", () =>
         {
-            var root = Path.Combine(Path.GetTempPath(), $"modloader_clean_{Guid.NewGuid():N}");
+            var root = Path.Combine(Path.GetTempPath(), $"modsloader_clean_{Guid.NewGuid():N}");
             var options = new DownloadOptions { ClientRoot = root };
             Directory.CreateDirectory(options.ModsDir);
             Directory.CreateDirectory(options.ResourcepacksDir);
             Directory.CreateDirectory(options.ShadersDir);
+            File.WriteAllText(Path.Combine(root, "options.txt"), "x");
             File.WriteAllText(Path.Combine(options.ModsDir, "old.jar"), "x");
             File.WriteAllText(Path.Combine(options.ResourcepacksDir, "old.zip"), "x");
             File.WriteAllText(Path.Combine(options.ShadersDir, "old.zip"), "x");
@@ -242,7 +358,7 @@ internal static class Program
         });
         Run("mod list parsing", () =>
         {
-            var path = Path.Combine(Path.GetTempPath(), $"modloader_list_{Guid.NewGuid():N}.txt");
+            var path = Path.Combine(Path.GetTempPath(), $"modsloader_list_{Guid.NewGuid():N}.txt");
             File.WriteAllText(path, "# comment\nsodium\nhttps://modrinth.com/mod/lithium\n");
             try
             {
@@ -277,7 +393,7 @@ internal static class Program
 
         Run("jar version patch + tracking", () =>
         {
-            var root = Path.Combine(Path.GetTempPath(), $"modloader_patch_{Guid.NewGuid():N}");
+            var root = Path.Combine(Path.GetTempPath(), $"modsloader_patch_{Guid.NewGuid():N}");
             var mods = Path.Combine(root, "mods");
             Directory.CreateDirectory(mods);
             var jar = Path.Combine(mods, "sample-mod.jar");
@@ -373,7 +489,7 @@ internal static class Program
             });
             await RunAsync("network: list flow with clean mods default", async () =>
             {
-                var root = Path.Combine(Path.GetTempPath(), $"modloader_listflow_{Guid.NewGuid():N}");
+                var root = Path.Combine(Path.GetTempPath(), $"modsloader_listflow_{Guid.NewGuid():N}");
                 Directory.CreateDirectory(Path.Combine(root, "mods"));
                 File.WriteAllText(Path.Combine(root, "mods", "old.jar"), "x");
                 try
@@ -405,9 +521,11 @@ internal static class Program
                     Check(oldPreview.Items[0].Availability.StartsWith("No"));
 
                     oldOptions.AutoRebuild = true;
+                    oldOptions.ClientRoot = root;
                     var rebuildPreview = await downloader.PreviewAsync(oldOptions);
                     Check(rebuildPreview.Items[0].Available);
                     Check(rebuildPreview.Items[0].NeedsRebuild);
+                    Check(!rebuildPreview.Items[0].Rebuilt);
                     Check(rebuildPreview.Items[0].Availability.StartsWith("Rebuild"));
 
                     options.SelectedProjectIds = new HashSet<string>();
@@ -432,7 +550,7 @@ internal static class Program
             });
             await RunAsync("network: auto rebuild download + tracking", async () =>
             {
-                var root = Path.Combine(Path.GetTempPath(), $"modloader_autorebuild_{Guid.NewGuid():N}");
+                var root = Path.Combine(Path.GetTempPath(), $"modsloader_autorebuild_{Guid.NewGuid():N}");
                 try
                 {
                     using var client = new ModrinthClient();
@@ -454,6 +572,8 @@ internal static class Program
                     Check(tracker.Count >= 1 && tracker[0].TargetMcVersion == "1.7.10");
                     Check(File.Exists(Path.Combine(root, "modified_mods", "tracker.json")));
                     Check(File.Exists(Path.Combine(root, "modified_mods", "originals", tracker[0].File)));
+                    var rebuiltPreview = await downloader.PreviewAsync(options);
+                    Check(rebuiltPreview.Items[0].NeedsRebuild && rebuiltPreview.Items[0].Rebuilt);
                     options.CleanMods = false;
                     var second = await downloader.DownloadListAsync(options);
                     Check(second.Failed == 0);
@@ -471,7 +591,7 @@ internal static class Program
                 var versions = await client.GetVersionsAsync("sodium", "1.21.1", "fabric");
                 var version = ModrinthClient.PickVersion(versions, false)!;
                 var file = ModrinthClient.PickFile(version)!;
-                var dir = Path.Combine(Path.GetTempPath(), $"modloader_dl_{Guid.NewGuid():N}");
+                var dir = Path.Combine(Path.GetTempPath(), $"modsloader_dl_{Guid.NewGuid():N}");
                 Directory.CreateDirectory(dir);
                 try
                 {
@@ -516,6 +636,14 @@ internal static class Program
             _failed++;
             Console.WriteLine($"FAIL {name}: {ex.Message}");
         }
+    }
+
+    private static void CreateFabricJar(string path, string id)
+    {
+        using var fs = File.Create(path);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+        WriteEntry(zip, "fabric.mod.json",
+            $"{{\"schemaVersion\":1,\"id\":\"{id}\",\"depends\":{{\"minecraft\":\"1.20.1\"}}}}");
     }
 
     private static void WriteEntry(ZipArchive zip, string name, string content)
